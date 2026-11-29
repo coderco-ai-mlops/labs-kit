@@ -221,25 +221,37 @@ The shape of the answer, without the answer.
 Nearly the answer, for the hardest step.
 ```
 
-## Production scenarios (staged labs)
+## Labs with questions (the default for new labs)
 
-Every section ends with a production scenario: one lab, one live environment, and a sequence of short stages, like a shift on call. The member has learnt the pieces in the section's labs; the scenario makes them use the pieces together under realistic pressure. It is the lab members remember.
+A lab is 10 to 20 short questions on one topic, shown one at a time, in one live environment (the Linux machine with kubesim or gpusim, or the browser's Python with the lab's files). The member reads one question, does it in the terminal or editor, presses Check, sees a tick, and moves on. Questions start easy and get harder, and together they cover the topic. Reading and explanation belong in the lesson, not the lab.
 
 **Shape.**
-- 8 to 15 stages (up to 20 for a module finale), each 2 to 6 minutes. A stage is one clear job: find out what is wrong, fix one thing, prove it, harden it. No stage asks for a page of writing.
-- The same environment throughout: the Linux machine (with kubesim for Kubernetes), or the browser's Python with the lab's files. What a member did in stage 3 is still there in stage 9.
-- A story with a cause: an alert fires, the member investigates, finds the cause, fixes it, then something else breaks because of the fix or a second fault surfaces. Mix stage kinds: investigate (find and record a fact: which pod, which commit, which partition), fix, verify, prevent (an alert, a test, a quota, a runbook line), and a short "explain" stage only where a decision matters.
-- Realistic artefacts: logs, metrics, events, dashboards as text, tickets, a message from a colleague. Faults are ones that happen in production.
-- Values differ per member (seeded) so answers cannot be copied, and investigate stages check the member's own environment.
+- 10 to 20 questions (8 is fine for a small topic), each 1 to 4 minutes.
+- A question is one or two sentences: the title is the question itself, and at most two short lines of detail under it. No section headings, no essays, no "Build it" pages.
+- Three kinds, mixed: **look** (find a fact in the environment and type or pick the answer: how many pods, which image, which node), **do** (create or change one thing), **fix** (something is broken; make it work). Start with looks, move to dos, end with fixes that need a look first.
+- Each question has its own checks (usually one). Checks run only for the question on screen, so a question's checks must pass on their own once its job is done, whatever order the member went in.
+- Values differ per member (seeded with `$RANDOM` in `setup.sh`), so answers cannot be copied. Keep what the checks compare with in a root-only file (`/root/lab/expected.json`); `setup.sh` recomputes it on every visit from the same seed.
+- For look questions that a later question changes (a count that goes up when the member creates a pod), accept the starting value and the live one.
 
 **Files.**
-- `README.md`: `## Scenario` (the situation in 3 to 6 sentences, who is affected, what "done" means), then `## Stages` with one `### Stage title` block per stage, in order. Each block: what is happening now and the job, in 2 to 5 sentences, plus any command or file to start from. Then the usual `## Pitfalls` and `## Go further`. The platform shows only the stage the member is on; earlier stages fold away and later ones stay hidden.
-- `lab.toml`: `stages = [2, 1, 3, ...]`, the number of checks each stage owns, in the order `checks.py` registers them. The build fails if the counts do not add up.
-- `checks.py`: checks in stage order. A stage passes when all its checks pass and every earlier stage has passed. Checks of later stages must fail on a fresh environment, so the member cannot pass ahead by accident.
-- `hints.md`: hints per stage, titled `## Stage 3`, `## Stage 3`, `## Stage 3` (one to three for each stage, each more direct). A stage may have none.
-- For a member to record a finding (an investigate stage), use a file in the lab folder (`~/lab/answers.txt` with `key: value` lines) or, in browser labs, a variable in their file.
+- `README.md`: the top (`**Outcome:**`, `**Lesson:**`), an optional `## Start here` (two or three sentences of setting: where the member is and what the environment is; shown under About), then `## Questions` with one `### Question` block per question. Under a question, an optional line or two, and for a look question an answer box: `> answer: number`, `> answer: text`, or `> choices: Running | Pending | ImagePullBackOff`. Then `## Go further` if useful.
+- `lab.toml`: `questions = [1, 1, 2, ...]`, how many checks each question owns, in the order `checks.py` registers them. The build fails if the counts do not add up.
+- `checks.py`: checks in question order. A look question reads the answer with `from labkit import answer, same_answer`: `answer(3)` is what the member typed for question 3 ("" if nothing). Messages say what to look at next, never the answer.
+- `hints.md`: one to three hints per question, titled `## Question 3, hint 1`, `## Question 3, hint 2`. The last one is nearly the command.
+- Solution folder: `solution.sh` for the do and fix questions, and `answers.sh` (run as the member before `solution.sh`, printing `{"1": "...", ...}` as JSON, worked out with the same commands a member would use) or a fixed `answers.json`.
 
-**Proof.** As for any lab (starter fails every check, solution passes), plus: run the solution stage by stage and confirm each stage passes only after its own fix (the solution script applies stages in order and checks after each), and try a wrong fix for at least half the stages.
+**Proof.** `node tools/linux-check.mjs <id>` (or `browser-check.mjs`): the starter fails every check, the solution passes every check, and every question passes on its own with only its checks running. Then try a wrong answer or a wrong fix for at least half the questions and read the messages.
+
+**The platform.** The left side shows progress dashes, "4 / 15", the question, its answer box, a Check button and the result rows, then Next. Members can skip ahead, go back, and restart the lab (a fresh environment and no questions passed). Which questions passed is kept in their account.
+
+## Production scenarios
+
+A scenario is a lab with questions whose questions are stages of one incident, at the end of a section or module. Same files and format as above (`## Questions`, `questions = [...]`; the older `## Stages` and `stages = [...]` still build), plus:
+- **Setting:** a tech company: a SaaS product, an AI startup, an ML platform team. Not a shop or a generic business. Name the company, services, tickets and colleagues accordingly.
+- `## Start here` holds the scenario: the alert or ticket, who is affected, what "done" means, in 3 to 6 sentences.
+- A story with a cause: an alert fires, the member investigates, finds the cause, fixes it, then something else breaks because of the fix or a second fault surfaces. Mix investigate (look questions), fix, verify and prevent (an alert, a test, a quota, a runbook line). Realistic artefacts: logs, metrics, events, tickets, a message from a colleague.
+- 8 to 15 stages (up to 20 for a module finale).
+- **Proof:** as above, plus run the solution stage by stage, confirming each stage passes only after its own fix, and try a wrong fix for at least half the stages.
 
 ## Model labs (section 5)
 
