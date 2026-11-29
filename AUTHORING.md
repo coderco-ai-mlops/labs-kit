@@ -77,7 +77,7 @@ On the task card, never tell a member that something cannot run in a web page. I
 
 ## Linux labs (Engineering Foundations)
 
-A lab with `where = "linux"` runs on a real Linux machine in the member's browser: Alpine Linux 3.21 (32-bit), run by the v86 emulator, with a terminal on the right of the page. The member is `learner` (home `/home/learner`, passwordless `sudo`) and starts in `~/lab`. There is no network to the internet inside the machine; everything a lab needs is already installed. See `labs-platform/linux/Dockerfile` for the full package list. It includes bash, coreutils, findutils, grep, sed, gawk, procps, psmisc, shadow, sudo, nano, vim, tree, less, tar, gzip, zip, git, curl, wget, jq, yq, sqlite, redis, Postgres 16, python3 with PyYAML, openssh-client, openssl, iproute2, iputils, bind-tools, netcat, nginx, dnsmasq and iptables.
+A lab with `where = "linux"` runs on a real Linux machine in the member's browser: Alpine Linux 3.21 (32-bit), run by the v86 emulator, with a terminal on the right of the page. The member is `coderco` (home `/home/coderco`, passwordless `sudo`) and starts in `~/lab`. There is no network to the internet inside the machine; everything a lab needs is already installed. See `labs-platform/linux/Dockerfile` for the full package list. It includes bash, coreutils, findutils, grep, sed, gawk, procps, psmisc, shadow, sudo, nano, vim, tree, less, tar, gzip, zip, git, curl, wget, jq, yq, sqlite, redis, Postgres 16, python3 with PyYAML, openssh-client, openssl, iproute2, iputils, bind-tools, netcat, nginx, dnsmasq and iptables.
 
 A Linux lab folder:
 
@@ -85,14 +85,14 @@ A Linux lab folder:
 labs/ef3-02-permissions/
   README.md     the task card. Commands are typed in the terminal, so write them as the member types them.
   lab.toml      where = "linux"; files = the files the member edits (may be empty)
-  setup.sh      optional, runs as root before the member starts. $LAB_DIR is /home/learner/lab.
+  setup.sh      optional, runs as root before the member starts. $LAB_DIR is /home/coderco/lab.
   checks.py     runs as root on the same machine, after the member presses Check
   hints.md      three hints
   ...           any other text files: copied into ~/lab as they are
   .starter/     a copy of the files listed in `files`
 ```
 
-The solution goes in `labs-solutions/foundations/<folder>/`: edited files under their names, plus `solution.sh`, which is run as `learner` from `~/lab` and does what a member would type. Both are optional, but at least one must exist.
+The solution goes in `labs-solutions/foundations/<folder>/`: edited files under their names, plus `solution.sh`, which is run as `coderco` from `~/lab` and does what a member would type. Both are optional, but at least one must exist.
 
 Checks use `labkit.shell` (read `labs-kit/src/labkit/shell.py`): `sh(cmd)` runs a command as the member and returns `.code`, `.out`, `.err`, `.lines`; `need_file`, `need_dir`, `read`, `mode` (for example `"750"`), `owner`, `group`, `user_exists`, `groups_of`, `processes`, `running`, `git(args, cwd)`. Check outcomes on the machine, not what the member typed. `~/.bash_history` is written after every command, but use it only when the lesson is the command itself.
 
@@ -100,7 +100,7 @@ The member's whole home folder is saved to their account and comes back next vis
 
 - `setup.sh` runs on every visit, before the saved home folder is restored. It must make everything the lab needs outside the home folder, and must be safe to run again.
 - `$RANDOM` in `setup.sh` is seeded per member and lab, and `$LAB_SEED` holds the seed, so random values are the same on every visit. Seed any other random source from `$LAB_SEED` (in Python: `random.Random(int(os.environ["LAB_SEED"]))`). Do not use `shuf` or `/dev/urandom` for anything a check depends on.
-- On a return visit, `$LAB_SAVED_HOME` is the path of the member's saved home folder as a `.tar.gz` (paths start `learner/`), unpacked over the fresh home folder after `setup.sh` finishes. It is empty on a first visit. Use it to skip building something the member already has, for example `tar tzf "$LAB_SAVED_HOME" | grep -q '^learner/project/'`.
+- On a return visit, `$LAB_SAVED_HOME` is the path of the member's saved home folder as a `.tar.gz` (paths start `coderco/`), unpacked over the fresh home folder after `setup.sh` finishes. It is empty on a first visit. Use it to skip building something the member already has, for example `tar tzf "$LAB_SAVED_HOME" | grep -q '^coderco/project/'`.
 - `setup.sh` runs with `set -e`. If it fails, the lab does not open and the member sees the error, so test it on a second run as well.
 - Services a member starts (nginx, redis, postgres) are gone on the next visit. If a check needs one running, the check's message should say to start it again.
 
@@ -113,7 +113,9 @@ The member's whole home folder is saved to their account and comes back next vis
 - **Monitoring:** Prometheus (`promtool check config`, `promtool test rules` for alert unit tests) and Alertmanager (`amtool`), and the Python `prometheus_client`. There is no Grafana: a Grafana dashboard is a JSON file the checks parse.
 - **Code quality:** pytest, ruff, flake8, yamllint, make. No shellcheck, gitleaks, hadolint, Docker or `act`; `foundations-labs/tools/ghrun.py` is a practice GitHub Actions runner.
 - **Also there:** tmux (several terminals in one), tcpdump, the Postgres contrib extensions (`pg_stat_statements`), the Python Redis client, rsync, and man pages for the core commands.
-- **Kubernetes tools:** kubectl (client only, no cluster), Helm (`helm template`, `helm lint`), kustomize (`kustomize build`).
+- **Kubernetes tools:** kubectl 1.31, Helm (`helm template`, `helm lint`), kustomize (`kustomize build`), and a practice cluster, kubesim, that the real kubectl talks to. Start it from `setup.sh` with `kubesim start --cluster "$LAB_DIR/cluster.yaml" --restore-from "$LAB_SAVED_HOME"` (or `--cluster gpu` / `mig` / `default` for the shipped examples). Pods are scheduled and go Pending, ContainerCreating, Running, ImagePullBackOff or CrashLoopBackOff as on a real cluster; containers are simulated. Checks read objects with `from kubesim.check import cluster`. What it covers and what it does not: `labs-platform/linux/kubesim/README.md`.
+- **GPU tools:** practice GPU servers, gpusim: `nvidia-smi` (driver 595 output, MIG, `topo -m`, `--query-gpu`), `dcgmi`, `nv-hostengine`, `gpu-run` for workloads, and a DCGM exporter on `127.0.0.1:9400` that the machine's Prometheus can scrape. Start it from `setup.sh` with `gpusim start --node "$LAB_DIR/node.yaml" --fresh` (or a shipped node: `h200-hgx`, `h100-hgx`, `h100-nvl`, `a100-hgx`, `l40s`, `t4`), and break things with `gpusim fault xid 79 --gpu $((RANDOM % 8))`, `gpusim fault thermal --gpu 5` and the rest of `gpusim fault help`. With kubesim running, GPU nodes, MIG resources and pods follow it. Checks read state with `from gpusim.check import node, metrics`. Details: `labs-platform/linux/gpusim/README.md`.
+- **Terminal first.** For Linux, Kubernetes and infrastructure labs, the member works in the terminal: the lab gives ready-made files to edit with vim or nano, the member applies them and looks at what happened, then presses Check.
 - **Speed:** Python takes about 1 second to start, so a check that runs a member's Python file 10 times takes 10 seconds. Keep a whole Check under 30 seconds.
 - **Shared helpers:** a tool several labs use (for example a practice CI runner) lives once in `foundations-labs/tools/`. Each lab that needs it has a symbolic link to it in its folder, and its `setup.sh` installs it.
 
@@ -219,6 +221,26 @@ The shape of the answer, without the answer.
 Nearly the answer, for the hardest step.
 ```
 
+## Production scenarios (staged labs)
+
+Every section ends with a production scenario: one lab, one live environment, and a sequence of short stages, like a shift on call. The member has learnt the pieces in the section's labs; the scenario makes them use the pieces together under realistic pressure. It is the lab members remember.
+
+**Shape.**
+- 8 to 15 stages (up to 20 for a module finale), each 2 to 6 minutes. A stage is one clear job: find out what is wrong, fix one thing, prove it, harden it. No stage asks for a page of writing.
+- The same environment throughout: the Linux machine (with kubesim for Kubernetes), or the browser's Python with the lab's files. What a member did in stage 3 is still there in stage 9.
+- A story with a cause: an alert fires, the member investigates, finds the cause, fixes it, then something else breaks because of the fix or a second fault surfaces. Mix stage kinds: investigate (find and record a fact: which pod, which commit, which partition), fix, verify, prevent (an alert, a test, a quota, a runbook line), and a short "explain" stage only where a decision matters.
+- Realistic artefacts: logs, metrics, events, dashboards as text, tickets, a message from a colleague. Faults are ones that happen in production.
+- Values differ per member (seeded) so answers cannot be copied, and investigate stages check the member's own environment.
+
+**Files.**
+- `README.md`: `## Scenario` (the situation in 3 to 6 sentences, who is affected, what "done" means), then `## Stages` with one `### Stage title` block per stage, in order. Each block: what is happening now and the job, in 2 to 5 sentences, plus any command or file to start from. Then the usual `## Pitfalls` and `## Go further`. The platform shows only the stage the member is on; earlier stages fold away and later ones stay hidden.
+- `lab.toml`: `stages = [2, 1, 3, ...]`, the number of checks each stage owns, in the order `checks.py` registers them. The build fails if the counts do not add up.
+- `checks.py`: checks in stage order. A stage passes when all its checks pass and every earlier stage has passed. Checks of later stages must fail on a fresh environment, so the member cannot pass ahead by accident.
+- `hints.md`: hints per stage, titled `## Stage 3`, `## Stage 3`, `## Stage 3` (one to three for each stage, each more direct). A stage may have none.
+- For a member to record a finding (an investigate stage), use a file in the lab folder (`~/lab/answers.txt` with `key: value` lines) or, in browser labs, a variable in their file.
+
+**Proof.** As for any lab (starter fails every check, solution passes), plus: run the solution stage by stage and confirm each stage passes only after its own fix (the solution script applies stages in order and checks after each), and try a wrong fix for at least half the stages.
+
 ## Model labs (section 5)
 
 Checks never call a real model. Code under test takes the client as an argument:
@@ -243,4 +265,4 @@ From `python-labs/`, using the Python environment you were given:
 <python> -m labkit.cli verify --solutions ../labs-solutions/python <lab id>
 ```
 
-A lab is done when it prints PASS with "starter fails N of N, solution passes N". Then try three wrong answers a real learner would write and read the messages they get. Fix any message that would not help them.
+A lab is done when it prints PASS with "starter fails N of N, solution passes N". Then try three wrong answers a real coderco would write and read the messages they get. Fix any message that would not help them.
