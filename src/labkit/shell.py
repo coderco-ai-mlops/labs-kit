@@ -22,7 +22,7 @@ from pathlib import Path
 
 from labkit.checks import CheckFail
 
-MEMBER = os.environ.get("LAB_USER", "learner")
+MEMBER = os.environ.get("LAB_USER", "coderco")
 
 
 class Ran:
