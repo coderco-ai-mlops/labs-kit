@@ -17,17 +17,21 @@ def main() -> None:
     registry._REGISTRY.clear()
     exec(compile(checks_file.read_text(encoding="utf-8"), "checks.py", "exec"), {"__name__": "lab_checks"})
     lab = Lab(folder, sys.argv[3] if len(sys.argv) > 3 else "exercise.py")
+    # LAB_ONLY="3,4": run only those checks (0-based, in the order checks.py registers them), for one question.
+    only = {int(i) for i in os.environ.get("LAB_ONLY", "").split(",") if i.strip()}
     results = []
-    for title, hint, fn in registry.registered():
+    for index, (title, hint, fn) in enumerate(registry.registered()):
+        if only and index not in only:
+            continue
         try:
             fn(lab)
-            results.append({"title": title, "ok": True, "message": "", "hint": hint})
+            results.append({"index": index, "title": title, "ok": True, "message": "", "hint": hint})
         except CheckFail as err:
-            results.append({"title": title, "ok": False, "message": str(err), "hint": hint})
+            results.append({"index": index, "title": title, "ok": False, "message": str(err), "hint": hint})
         except AssertionError as err:
-            results.append({"title": title, "ok": False, "message": str(err) or "This check did not pass.", "hint": hint})
+            results.append({"index": index, "title": title, "ok": False, "message": str(err) or "This check did not pass.", "hint": hint})
         except Exception as err:
-            results.append({"title": title, "ok": False, "message": f"The check itself failed ({type(err).__name__}: {err}). Please report this.", "hint": ""})
+            results.append({"index": index, "title": title, "ok": False, "message": f"The check itself failed ({type(err).__name__}: {err}). Please report this.", "hint": ""})
     for result in results:
         result["fault"] = result["message"] in lab.faults
     print("@@RESULTS@@" + json.dumps(results))

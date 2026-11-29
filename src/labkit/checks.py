@@ -38,6 +38,29 @@ def registered() -> list:
     return list(_REGISTRY)
 
 
+def answer(question: int) -> str:
+    """What the member typed or picked for a question that has an answer box (lab with questions).
+
+    The labs site writes each answer to $LAB_ANSWERS/<question number> (default /opt/labcheck/answers),
+    where the member cannot read the checks. Returns "" when nothing was given.
+    """
+    import os
+    folder = Path(os.environ.get("LAB_ANSWERS", "/opt/labcheck/answers"))
+    try:
+        return (folder / str(question)).read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def same_answer(given: str, wanted, what: str = "answer") -> None:
+    """Fail with a plain message unless the member's answer matches (case and spacing ignored)."""
+    norm = lambda s: re.sub(r"\s+", " ", str(s)).strip().lower()
+    if not given:
+        raise CheckFail(f"Type your {what} in the box, then press Check.")
+    if norm(given) != norm(wanted):
+        raise CheckFail(f"{given!r} is not it. Look again in the terminal.")
+
+
 def _is_number(value) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
