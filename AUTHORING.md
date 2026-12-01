@@ -223,30 +223,33 @@ Nearly the answer, for the hardest step.
 
 ## Labs with questions (the default for new labs)
 
-A lab is 10 to 20 short questions on one topic, shown one at a time, in one live environment (the Linux machine with kubesim or gpusim, or the browser's Python with the lab's files). The member reads one question, does it in the terminal or editor, presses Check, sees a tick, and moves on. Questions start easy and get harder, and together they cover the topic. Reading and explanation belong in the lesson, not the lab.
+A lab is 10 to 20 short questions on one topic, shown one at a time, in one live environment (the Linux machine with kubesim, gpusim or Docker, or the browser's Python with the lab's files). The member reads one question, does it in the terminal or editor, presses Check, sees a tick, and moves on. Questions start easy and get harder, and together they cover the topic. Reading and explanation belong in the lesson, not the lab.
 
 **Shape.**
 - 10 to 20 questions (8 is fine for a small topic), each 1 to 4 minutes.
 - A question is one or two sentences: the title is the question itself, and at most two short lines of detail under it. No section headings, no essays, no "Build it" pages.
-- Three kinds, mixed: **look** (find a fact in the environment and type or pick the answer: how many pods, which image, which node), **do** (create or change one thing), **fix** (something is broken; make it work). Start with looks, move to dos, end with fixes that need a look first.
-- Each question has its own checks (usually one). Checks run only for the question on screen, so a question's checks must pass on their own once its job is done, whatever order the member went in.
-- Values differ per member (seeded with `$RANDOM` in `setup.sh`), so answers cannot be copied. Keep what the checks compare with in a root-only file (`/root/lab/expected.json`); `setup.sh` recomputes it on every visit from the same seed.
-- For look questions that a later question changes (a count that goes up when the member creates a pod), accept the starting value and the live one.
+- Three kinds, mixed: **look** (find a fact in the environment and pick the answer: how many pods, which image, which node), **do** (create or change one thing), **fix** (something is broken; make it work). Start with looks, move to dos, end with fixes that need a look first.
+- **Members never type an answer.** Every look question is multiple choice: `> choices: a | b | c | d`, 3 to 5 options with plausible wrong ones. The build refuses `> answer:`. Seeded values must be drawn from the choice list.
+- **The environment grows with the questions.** `setup.sh` builds only what question 1 needs. `steps/<n>.sh` (root, `set -e`, `$RANDOM` seeded per member and question) runs when the member first reaches question n and adds what that question is about: new pods, a broken container, a log. So an early question never shows things a later question is about, and every look question has exactly one right answer on screen. Word counts precisely ("Count every pod, whatever its status").
+- **Forward only.** A member cannot go back to an earlier question (Restart lab starts again from a fresh environment); they can skip forward. So a question may change what an earlier one looked at.
+- Each question has its own checks (usually one), and only those run. Checks read the live environment (`answer(n)` against what is there now), not a value fixed at the start.
+- Values differ per member (seeded), so answers cannot be copied.
 
 **Files.**
-- `README.md`: the top (`**Outcome:**`, `**Lesson:**`), an optional `## Start here` (two or three sentences of setting: where the member is and what the environment is; shown under About), then `## Questions` with one `### Question` block per question. Under a question, an optional line or two, and for a look question an answer box: `> answer: number`, `> answer: text`, or `> choices: Running | Pending | ImagePullBackOff`. Then `## Go further` if useful.
-- `lab.toml`: `questions = [1, 1, 2, ...]`, how many checks each question owns, in the order `checks.py` registers them. The build fails if the counts do not add up.
-- `checks.py`: checks in question order. A look question reads the answer with `from labkit import answer, same_answer`: `answer(3)` is what the member typed for question 3 ("" if nothing). Messages say what to look at next, never the answer.
+- `README.md`: the top (`**Outcome:**`, `**Lesson:**`), an optional `## Start here` (two or three sentences of setting: where the member is and what the environment is; shown under About), then `## Questions` with one `### Question` block per question, an optional line or two under it, and `> choices: ...` for a look question. Then `## Go further` if useful.
+- `lab.toml`: `questions = [1, 1, 2, ...]`, how many checks each question owns, in the order `checks.py` registers them. The build skips the lab if the counts do not add up.
+- `steps/<n>.sh`: optional, per question, as above. For kubesim, `export KUBECONFIG=/root/.kube/config` and `kubectl apply -f -`.
+- `checks.py`: checks in question order. A look question reads the choice with `from labkit import answer`: `answer(3)` is the choice picked for question 3 ("" if none; strip backticks before comparing). Messages say where to look next, never the answer.
 - `hints.md`: one to three hints per question, titled `## Question 3, hint 1`, `## Question 3, hint 2`. The last one is nearly the command.
-- Solution folder: `solution.sh` for the do and fix questions, and `answers.sh` (run as the member before `solution.sh`, printing `{"1": "...", ...}` as JSON, worked out with the same commands a member would use) or a fixed `answers.json`.
+- Solution: `labs-solutions/<module>/<lab>/q/<n>.sh`, one per question, run as the member after step n, using the same commands a member would. A look question's script prints `ANSWER: <the choice>` on its last line.
 
-**Proof.** `node tools/linux-check.mjs <id>` (or `browser-check.mjs`): the starter fails every check, the solution passes every check, and every question passes on its own with only its checks running. Then try a wrong answer or a wrong fix for at least half the questions and read the messages.
+**Proof.** `node tools/linux-check.mjs <id>` walks the lab as a member does: for each question in order, its step runs, its checks must fail, `q/<n>.sh` runs, and its checks must pass. Run it with two or three seeds (`LAB_SEED=7 node tools/linux-check.mjs <id>`; `SHOW_ANSWERS=1` prints the answers). Then play the lab in the browser yourself, question by question, and ask: is the question clear, is there exactly one right answer on screen, does the terminal show what the question is about and nothing confusing from later questions, and does the wrong-answer message help?
 
-**The platform.** The left side shows progress dashes, "4 / 15", the question, its answer box, a Check button and the result rows, then Next. Members can skip ahead, go back, and restart the lab (a fresh environment and no questions passed). Which questions passed is kept in their account.
+**The platform.** The left side shows progress dashes, "4 / 15", the question, its choices, a Check button and the result rows, then Next. Skip moves forward; there is no Back. Restart lab gives a fresh environment from question 1. Stop lab saves the work and leaves; the member carries on from the same question later. Which questions passed is kept in their account.
 
 ## Production scenarios
 
-A scenario is a lab with questions whose questions are stages of one incident, at the end of a section or module. Same files and format as above (`## Questions`, `questions = [...]`; the older `## Stages` and `stages = [...]` still build), plus:
+A scenario is a lab with questions whose questions are stages of one incident, at the end of a section or module. Same files and format as above (`## Questions`, `questions = [...]`, choices only, steps, `q/<n>.sh` solutions; the older `## Stages` and `stages = [...]` still build), plus:
 - **Setting:** a tech company: a SaaS product, an AI startup, an ML platform team. Not a shop or a generic business. Name the company, services, tickets and colleagues accordingly.
 - `## Start here` holds the scenario: the alert or ticket, who is affected, what "done" means, in 3 to 6 sentences.
 - A story with a cause: an alert fires, the member investigates, finds the cause, fixes it, then something else breaks because of the fix or a second fault surfaces. Mix investigate (look questions), fix, verify and prevent (an alert, a test, a quota, a runbook line). Realistic artefacts: logs, metrics, events, tickets, a message from a colleague.
