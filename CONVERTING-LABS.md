@@ -101,3 +101,88 @@ What the Python Section 1 pilot (s1-01 to s1-12) settled for labs that run Pytho
 ## Time per lab
 
 The first lab, with the platform work, took most of the pilot. After that, a 10 to 13 question lab took about 30 to 40 minutes to write (question list, generator script, checks, hints, README), under a minute to prove both routes, and 1 to 2 minutes to play. A 19 question finale took about an hour. Labs with packages (numpy, pandas, scikit-learn) add a first download of a minute or so to the proof and the play; AI labs keep using `FakeLLM` in checks exactly as before.
+
+# System design boards
+
+What the ad03-d pilot settled for the whiteboard design labs: AI System Design (`design-labs/ai/ad01` to `ad10`), ML System Design (`design-labs/ml/md01` to `md10`) and the four GPU boards (`gpu-labs/labs/g1-00`, `g2-00`, `g8-00`, `g11-00`). Only the `-d` item changes: the interactive lesson (`lesson.md`) stays exactly as it is. The worked example is `design-labs/ai/ad03-production-rag/board.json`; the original stage version is in the design-labs git history.
+
+## The format on the site
+
+- The left side is the same question player as every other lab with questions: dashes, "7 / 20", one short question, Check, Next, the Hint tab (hints for the question on screen), About (the brief), Skip, Restart lab. Forward only.
+- The right side is the whiteboard where other labs have the terminal or editor: a bar with **Brief**, **Model answer** and **Stop lab**, the building blocks, then Excalidraw.
+- **choice** questions are multiple choice with one right answer. The member sees "Right" or "Not this one" and the option's why, for a right answer too. Every estimate is a choice question; the wrong options are the classic mistakes (the average instead of the peak, a forgotten factor, 24 hours instead of a working day, bits for bytes, a unit slip), each with a why that names the mistake.
+- **draw** questions ask for one addition or change. Check reads the drawing with the same rules as before (`design-labs/AUTHORING.md`, the rule table) and shows each of the question's checks, with its fail message when it fails, plus notes for arrows not attached at both ends, labels the catalogue does not know and an empty board.
+- **The brief changes as the member goes.** A question's `update` (a new requirement, an incident, a support ticket) shows above the question, joins the Brief panel (newest first) and puts a marker on the Brief button. A question's `step` changes the board when the member first reaches it: ad03-d question 14 draws a red "similar questions" arrow from the RAG service straight to the vector store, which is the incident, and the member removes it.
+- **Model answer** shows the model as it stands after the questions passed so far ("Model answer after question 12"), not the whole answer, and switches back with "Back to my design". Check always reads the member's own drawing.
+- **Progress** is kept like other labs with questions: passed questions as bits in `stage`, the drawing in the lab's code under `__design` (now `{scene, steps, seen}`). A drawing saved by the old stage player opens as it was, at question 1, so members who started a board before it was converted keep their work.
+
+## board.json
+
+Keep `title`, `minutes`, `outcome`, `problem` (HTML, the brief; end it with "Answer one question at a time on the left. Draw on the whiteboard when a question asks you to. The brief changes as you go."), `palette` and `mode`. Replace `stages` with `questions`, and give the model `at` numbers.
+
+```json
+{"kind": "choice", "title": "How many chunks will the index hold?",
+ "text": "One line with the numbers this question needs.",
+ "options": [{"text": "About 1.6 million", "correct": true, "why": "The working."},
+             {"text": "About 1.44 million", "why": "What this mistake forgot."}],
+ "hints": ["One nudge."]}
+
+{"kind": "draw", "title": "Add a reranker that orders the fused candidates before the prompt is built.",
+ "update": {"label": "Incident", "text": "One to three sentences."},
+ "step": {"edges": [["app_service", "vector_store", "similar questions"]]},
+ "checks": [{"title": "A reranker scores the retriever's candidates",
+             "rule": {"every": [{"has": "reranker"}, {"edge": [["retriever", "app_service"], "reranker"]}]},
+             "fail": "What to add or change, naming the blocks."}],
+ "hints": ["A nudge.", "The idea.", "Nearly the drawing."],
+ "tests": [{"expect": "fail", "note": "a reranker with no arrows", "nodes": [{"key": "rerank"}]},
+           {"expect": "pass", "note": "another sound design", "nodes": [...], "edges": [...], "drop": [...]}]}
+```
+
+- `title` and `text` are Markdown-lite (backticks for code, `**bold**`); a question is one or two sentences, the detail line one or two.
+- `text` on a draw question is optional; question 1 of the drawing part says how to add a block and draw an arrow.
+- `checks`: one to three per draw question, each a rule with a title (what is true when it passes) and a fail message (what to add or change, naming blocks from the palette, never a lecture).
+- `hints`: three for a draw question, from a nudge to nearly the drawing; one for a choice question.
+- `step.edges`: `[kind, kind, label]` arrows drawn in red between the member's first boxes of those kinds (a box is added when the member has none).
+- `tests` (for the proof and the play script): drawings on top of the board as it is before the question (the model after the question before, plus the step). Each node is a model key (the model fills in kind, label and place) or a new node with `kind`, `label`, `col`, `row`; `edges` are `[key, key]`; `drop` removes model keys or `"a>b"` edges. Give every draw question one typical wrong drawing (`"expect": "fail"`), and a `"pass"` for each other sound design the rules should accept.
+- `model.nodes` each have `"at": n`, the question that adds them. An edge appears when both its boxes are there; write it as `{"edge": ["kb", "ing"], "until": 13}` when a later question replaces it. Model labels must be read by the catalogue as their own kind (the proof checks).
+
+## The recipe, per board
+
+1. Read the old `board.json` (stages, rubric, model) and the session's `lesson.md`. Every stage becomes questions: each old `pick` statement that matters becomes a choice question with one right answer (true statements become right answers to separate questions, false ones become the wrong options), each `numbers` field becomes a choice question with the worked answer and its classic mistakes, and each rubric item becomes one draw question.
+2. Write the question list, one line each, choice or draw, easy first and in the framework's order: requirements (2 or 3), estimates (2 or 3), API or data (1 or 2), high-level design (draws that build the two or three main paths), deep dives (draws driven by updates and incidents), trade-offs (a choice question after a change such as traffic doubling). 15 to 20 questions; about 8 choice and 12 draw worked well.
+3. Set the scenario at a SaaS company or an AI startup (ad03-d moved from an insurer to Relaydesk, a SaaS help desk with 300 customers, which also gave a cross-customer leak as the incident). Keep the numbers of the old brief where they still fit.
+4. Plan the brief's changes: two or three new requirements and two or three incidents, each at the question that answers it. An incident that a step draws on the board (a teammate's shortcut, a direct arrow) makes the member change the design rather than only add to it.
+5. Lay the model out on a grid (5 columns by 5 rows fits) with `at` numbers, so the model after each draw question passes that question and the full model passes every one.
+6. Write the rules with the patterns below, the fail messages, the hints and the tests.
+7. Build and prove: `cd labs-platform && python3 build.py && node tools/design-check.mjs <id> --verbose`. Read every fail message it prints as a member would.
+8. Play it in Chrome: `PLAYWRIGHT=... CHROME=... PLAY_OUT=<folder> node tools/play/play-design.mjs <id>`. It needs no server: it serves `site/` through Playwright and answers the account endpoints the way the Worker does. With `LAB_BASE=http://127.0.0.1:<port>` it plays against a local Worker instead (copy `site/` without `site/linux`, `DEV_LOGIN=1` in `.dev.vars`). Look at the screenshots: the first draw question by hand, the step, the model answer after question 12, the end.
+
+## Patterns that worked
+
+- **Accept more than one design with kind lists and `any`.** `{"edge": [["retriever", "app_service"], "vector_store"]}` accepts a separate retriever or retrieval inside the service; `{"any": [{"edge": ["queue", "ingestion"]}, {"edge": ["scheduler", "ingestion"]}]}` accepts change events or polling; `{"edge": [["app_service", "llm_gateway"], "guardrails"]}` accepts guardrails called by the service or run in the gateway. Write a `"pass"` test for each alternative so the proof keeps them accepted.
+- **`only_via` for "everything goes through X".** `{"only_via": ["client", ["api_gateway", "auth"], "app_service"]}`: no route from the client to the service skips the gateway or Auth.
+- **`not_edge` for incident fixes.** "No arrow joins the RAG service straight to an index" catches the step's red arrow and any copy the member draws; pair it with a check for what should be there instead.
+- **Estimates as choices.** Put the numbers the question needs in its `text` line, compute every wrong option from a named mistake, and vary where the right answer sits (the proof fails a board whose right answers are all in one position).
+- **Choice questions that teach the deep dive.** After an incident, a choice question on the reasoning (where the filter runs, where the groups come from) works better than a drawing, which cannot show it.
+- **A step that draws the incident.** It is the board's version of a Linux lab's `steps/<n>.sh`: the environment changes, and the member fixes it.
+
+## Pitfalls
+
+- **`path` is undirected and the drawing is usually connected**, so `{"path": ["auth", "app_service"]}` is already true once the gateway joins both. Prefer `edge` or `only_via`; the proof catches a question that the board before it already passes.
+- **Labels are read by the longest synonym**, and only within the board's palette. "Auth (customer, groups)" reads as Client ("customer" is a client synonym); "Labelled questions" reads as nothing ("labelled" is not a synonym; "Ground truth labels" is). The proof checks every model label; check fail messages name blocks as the palette does.
+- **A rule that names a block outside the palette can never pass.** The proof checks this too.
+- **The empty board must fail every draw question**, which a `not_edge` check alone does not do: pair it with a `has` or `edge` check.
+- **Excalidraw's style panel covers the left of the canvas while drawing**: the play script places hand-drawn boxes clear of it. Members see the panel and draw elsewhere.
+- **Focus after a palette click.** Pressing A went to the palette button, not the whiteboard, so the arrow tool did not start; the board now selects the new box and focuses the whiteboard (fixed for old boards too).
+- **Model labels on narrow boxes were clipped** in the model view; model and test boxes are now 204 wide with 16 point text. Keep model labels under about 26 characters.
+- **Machine load.** With a load average in the hundreds, a play's Chrome launch or a Check can time out; the run is fine on a quieter machine. Run plays under `caffeinate -dimsu`.
+
+## Proof and play tools
+
+- `labs-platform/tools/design-check.mjs [ids] [--verbose] [--data=<labs.json>]`: every board with questions, from the built data and with `site/design.js` itself. It checks choice questions (3 or more options, one correct, a why on each), draw questions (checks with titles and fail messages, three hints, rule blocks in the palette), model labels, the model after question n against question n, the board before question n and an empty board against question n (both must fail), every test, the full model against every draw question, dashes and question length.
+- `labs-platform/tools/play/play-design.mjs <id> [login]`: plays the board as above; the first draw question is drawn with the mouse (palette clicks, drags, A and a drag for each arrow, a wrong arrow first, then deleted). It stops the lab halfway and reopens it in a fresh browser, and does the same after the last question.
+- `window.__design` on the board page: `scene()`, `model(n)`, `drawModel(n)` (make the board match the model after question n, removing tagged boxes and arrows the model does not have, such as a step's arrow), `drawVariant(test)`, `steps()`, `board()` (the Excalidraw API).
+
+## Time per board
+
+The pilot, with the platform work (format, player, proof tool, play script), took about an hour and a half; writing ad03-d's 20 questions, model and tests was about 30 minutes of that. Converting a board from here should take 30 to 45 minutes to write (read the old board and lesson, question list, scenario, numbers and wrong options, model with `at`, rules, messages, hints, tests), a minute to prove, and under a minute to play on a quiet machine (ad03-d plays its 20 questions in about 30 seconds). Budget about an hour per board, including reading the play's log and screenshots; mock interview boards and the GPU boards, which have more estimates, may take a little longer.
