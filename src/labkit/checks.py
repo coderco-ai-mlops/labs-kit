@@ -52,6 +52,14 @@ def answer(question: int) -> str:
         return ""
 
 
+def picked(question: int) -> str:
+    """The choice a member picked for a look question, without backticks. Fails with a plain message if none was picked."""
+    value = answer(question).strip().strip("`").strip()
+    if not value:
+        raise CheckFail("Pick an answer, then press Check.")
+    return value
+
+
 def same_answer(given: str, wanted, what: str = "answer") -> None:
     """Fail with a plain message unless the member's answer matches (case and spacing ignored)."""
     norm = lambda s: re.sub(r"\s+", " ", str(s)).strip().lower()
@@ -144,7 +152,8 @@ class _SetValues(ast.NodeTransformer):
             if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name):
                 name = stmt.targets[0].id
                 if name in self.values and name not in self.done:
-                    stmt.value = ast.copy_location(ast.Constant(self.values[name]), stmt.value)
+                    # Written as Python source, so lists, dictionaries and tuples work as well as plain values.
+                    stmt.value = ast.copy_location(ast.parse(repr(self.values[name]), mode="eval").body, stmt.value)
                     self.done.add(name)
         return node
 
@@ -175,7 +184,7 @@ class Lab:
         lab.script(set={"age": 17}), so a check can test more than the value the member typed.
         """
         name = name or self.default_file
-        key = (name, tuple(sorted(set.items())) if set else None)
+        key = (name, repr(sorted(set.items())) if set else None)   # repr, so a list or dict value can be set too
         if key not in self._cache:
             self._cache[key] = self._run(name, set)
             error = self._cache[key].error or ""

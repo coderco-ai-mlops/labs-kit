@@ -21,8 +21,12 @@ def run(folder: Path, checks_file: str, default_file: str) -> list:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     lab = Lab(folder, default_file)
+    # LAB_ONLY="3,4": run only those checks (0-based, in the order checks.py registers them), for one question.
+    only = {int(i) for i in os.environ.get("LAB_ONLY", "").split(",") if i.strip()}
     results = []
-    for title, hint, fn in registry.registered():
+    for index, (title, hint, fn) in enumerate(registry.registered()):
+        if only and index not in only:
+            continue
         try:
             fn(lab)
             results.append({"title": title, "ok": True, "message": "", "hint": hint})
