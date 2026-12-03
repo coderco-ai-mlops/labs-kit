@@ -16,6 +16,7 @@ import builtins
 import contextlib
 import io
 import re
+import sys
 import traceback
 from pathlib import Path
 
@@ -76,10 +77,12 @@ def _is_number(value) -> bool:
 class ScriptResult:
     """What happened when the member's file ran: its variables, what it printed, and any error."""
 
-    def __init__(self, name: str, variables: dict, out: str, error: str | None):
+    def __init__(self, name: str, variables: dict, out: str, error: str | None, shown: str | None = None):
         self.name = name
         self.vars = variables
         self.out = out
+        # What Run shows: printed output and stderr (log lines, warnings) together, in order. Checks read `out` only.
+        self.shown = out if shown is None else shown
         self.lines = [line.rstrip() for line in out.splitlines()]
         self.error = error
 
@@ -210,18 +213,25 @@ class Lab:
                 problem = plain.error or f"Create a variable called `{missing[0]}` at the top level of {name}."
                 return ScriptResult(name, {}, "", problem)
         namespace: dict = {"__name__": "__main__", "__file__": str(path)}
-        out = io.StringIO()
+        shown = io.StringIO()
+        out = _Both(shown)
         error = None
         real_input = builtins.input
         builtins.input = _no_input
+        # Python is kept between runs in the browser, so logging set up by an earlier run would stay (and basicConfig
+        # would do nothing). Start each run with no logging handlers, as a fresh `python file.py` would.
+        logging = sys.modules.get("logging")
+        if logging is not None:
+            for handler in list(logging.root.handlers):
+                logging.root.removeHandler(handler)
         try:
-            with contextlib.redirect_stdout(out):
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(shown):
                 exec(compile(tree, name, "exec"), namespace)
         except BaseException as err:  # the member's code can raise anything, including SystemExit
             error = _describe(err, name)
         finally:
             builtins.input = real_input
-        return ScriptResult(name, namespace, out.getvalue(), error)
+        return ScriptResult(name, namespace, out.getvalue(), error, shown.getvalue())
 
     def call(self, fn, *args, **kwargs):
         """Call one of the member's functions, hiding anything it prints, with a plain message if it raises."""
@@ -231,6 +241,18 @@ class Lab:
         except Exception as err:
             shown = ", ".join([repr(a) for a in args] + [f"{k}={v!r}" for k, v in kwargs.items()])
             raise CheckFail(f"`{fn.__name__}({shown})` raised {type(err).__name__}: {err}") from None
+
+
+class _Both(io.StringIO):
+    """Printed output: kept for the checks, and copied to what Run shows."""
+
+    def __init__(self, also: io.StringIO):
+        super().__init__()
+        self._also = also
+
+    def write(self, text: str) -> int:
+        self._also.write(text)
+        return super().write(text)
 
 
 def _describe(err: BaseException, name: str) -> str:
