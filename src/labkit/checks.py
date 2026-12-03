@@ -256,7 +256,9 @@ def _plain(err: BaseException) -> str:
     elif kind == "IndexError":
         tip = "The code asked for a position that is not in the list. Positions start at 0, so a list of 3 items ends at position 2."
     elif kind == "KeyError":
-        tip = f"The dictionary has no key {text}. Check the spelling and capital letters, or use .get() if the key may be missing."
+        # Not only dictionaries raise KeyError: table columns and template blanks do too.
+        tip = (f"Nothing is stored under the key {text}. Check the spelling and capital letters. "
+               "For a dictionary, .get() handles a key that may be missing; for a table, check its column names.")
     elif kind == "TypeError" and "can only concatenate str" in text:
         tip = "Text and a number are being joined with +. Use an f-string, or wrap the number in str()."
     elif kind == "TypeError" and "missing" in text and "argument" in text:
