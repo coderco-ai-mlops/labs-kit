@@ -256,12 +256,15 @@ class _Both(io.StringIO):
 
 
 def _describe(err: BaseException, name: str) -> str:
-    line = None
-    for frame in traceback.extract_tb(err.__traceback__):
-        if frame.filename == name:
-            line = frame.lineno
+    lines = [frame.lineno for frame in traceback.extract_tb(err.__traceback__) if frame.filename == name]
+    line = lines[-1] if lines else None
     where = f" on line {line}" if line else ""
-    return f"{name} stopped with an error{where}.\n{type(err).__name__}: {err}" + _plain(err)
+    # The member's own lines that led there, outermost first ("called from line 21"), when the error is inside a function.
+    callers = [n for n in dict.fromkeys(lines[:-1]) if n != line]
+    via = f" (reached from line {', line '.join(str(n) for n in callers)})" if callers else ""
+    # Python's own last line, which keeps its hint, for example "Did you mean: 'minutes_recorded'?".
+    last = "".join(traceback.TracebackException.from_exception(err).format_exception_only()).strip().splitlines()[-1]
+    return f"{name} stopped with an error{where}{via}.\n{last}" + _plain(err)
 
 
 def _plain(err: BaseException) -> str:
