@@ -211,6 +211,8 @@ def questions(lab: LabInfo) -> list:
             m = re.match(r">\s*choices:\s*(.+)$", line.strip())
             if m:
                 choices = [c.strip() for c in m.group(1).split("|") if c.strip()]
+            elif re.match(r">\s*why:", line.strip()):
+                continue   # the explanation of the right answer, shown on the platform once the question passes
             else:
                 kept.append(line)
         found.append(Question(n, title.strip(), "\n".join(kept).strip(), choices, list(range(start, start + count))))
