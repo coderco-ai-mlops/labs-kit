@@ -2,6 +2,61 @@
 
 The standard every CoderCo AI & MLOps lab follows. The 12 labs in `python-labs/labs/s1-*` are the reference: read two of them before writing one (`s1-08-if-statements` and `s1-11-functions` show most of the techniques).
 
+## The bar every lab is held to (December 2026)
+
+Hamid's standard: every lab is something the member **does** or **watches happen** in a world that is running, the way
+KodeKloud's CKA labs are built, with our feedback and visuals on top. "A file on screen plus questions" is not a lab
+(Python coding labs excepted, where writing the code is the point). The evidence and the full checklist are in
+`../research/kodekloud-cka-labs-2026-12-21.md`, section 3. Never copy a KodeKloud lab's questions or their order: the
+rules below are about design, and our labs are set at our own invented companies.
+
+**The world**
+1. **Open on a world that is already running and has just had something happen.** Built by `setup.sh`, sized to the topic
+   and no bigger: a service on a port, a repository with history, a cluster with workloads, a pipeline mid-run.
+2. **The subject is inside the world, to discover or broken, and the question does not announce it.** Steps (`steps/`)
+   change the world as the questions advance, so nothing from later is visible early.
+3. **Leave working aids on the machine, not in the question:** a template, a helper script, a reference card.
+
+**Order**
+
+4. **Start with one to three looks that cannot go wrong** ("how many ..."). A drill or troubleshooting lab may start on a task.
+5. **About five looks to three tasks, with the first task by question 4.** Never seven looks in a row.
+6. **Looks climb a ladder on one object:** count, then a field, then its state, then the cause, then what it means.
+7. **After a task, ask what it caused. Before one risky action, ask for a prediction.** Looks collect what the next task
+   needs, and the question says so ("note it: you will need it").
+8. **The member builds one mistake, then finds and fixes it** (by following an instruction that is subtly wrong for
+   this world, or by a reasonable first attempt the world then rejects).
+9. **Finish on the hardest question:** a fix that reuses the lab's central idea in a changed place, with the least help
+   in the question and a single nudge as its first hint.
+
+**Writing a question**
+
+10. **One question, one fact or one object.** At most two sentences, plus at most two lines of note. 9 to 19 questions.
+11. **A task names what must be true, never the command or the method.** Exact names and values in code style. State
+    constraints and freedoms ("do not delete it", "any route is fine"), not steps. The command lives in hint 2 or 3.
+    Give a command in full (as a `> run:` box) only where the command is not the lesson, or the first time a tool appears.
+12. **A look must be answerable only from the screen.** If the lesson alone answers it, it belongs in the lesson's quiz.
+    Options do work: three to five, near-identical where precise reading is the point, drawn from the world (the other
+    image, the port that is also open). Never "all of the above".
+
+**Checks**
+
+13. **Check the outcome, one property per check, in words a member understands.** A task's checks are its definition of
+    done and are listed before Check: two to five per task. **At least one check is the one the commonest wrong answer
+    fails** (write down that wrong answer and make sure it fails exactly that item).
+14. **Accept every valid route; never check how.** `kubectl apply` or `set image` or `edit`; `chmod 600` or `chmod u=rw,go=`;
+    a file or a heredoc. If two routes give the same world, both pass.
+
+**Story and pacing**
+
+15. **Four sentences of story in which something happens** (a ticket, a deadline, a call in the night, a teammate's
+    change), and a person who cares. Something passes every 30 to 60 seconds; any wait is named in the question.
+16. **Give the member something to witness** that is not only the tool's own output: the live Git or Cluster view, a page
+    that changes, a script that prints a line per request so a failure is a line you see arrive.
+
+What we already do better than KodeKloud, keep it: a why line after every pass, hints in three strengths, values seeded
+per member, check messages that say what was found, notices that react to the terminal, the live views.
+
 ## What a lab is
 
 One lesson page becomes one lab. A member reads the task, writes code, and one command says pass or fail with a message that tells them what to fix. A lab is finished only when the proof passes: the untouched starter fails its checks and the solution passes every one.
