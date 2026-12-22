@@ -296,6 +296,19 @@ A lab is 10 to 20 short questions on one topic, shown one at a time, in one live
 - A question is one or two sentences: the title is the question itself, and at most two short lines of detail under it. No section headings, no essays, no "Build it" pages.
 - Three kinds, mixed: **look** (find a fact in the environment and pick the answer: how many pods, which image, which node), **do** (create or change one thing), **fix** (something is broken; make it work). Start with looks, move to dos, end with fixes that need a look first.
 - **Members never type an answer.** Every look question is multiple choice: `> choices: a | b | c | d`, 3 to 5 options with plausible wrong ones. The build refuses `> answer:`. Seeded values must be drawn from the choice list. Under the choices, `> why: ...` gives one or two sentences on why the right answer is right (the concept, not a restatement of the answer); the platform shows it once the question passes. Every look question has one, and a do or fix question may have one when there is a lesson in it.
+- **Values seeded per member in a browser lab.** A Linux lab seeds in `setup.sh` (`$RANDOM` is seeded per member). A
+  browser lab lists the values a member may get in `lab.toml`, and the page fills this member's pick into the starter,
+  step and data files wherever `@@key@@` appears; checks read the same picks with `labkit.checks.seeded()` (a dict, or
+  `seeded("city")` for one). `together = true` picks the same position in every list, for values that belong together.
+  Look questions keep their fixed `> choices:` list, so every seeded value must be one of the choices, as in Linux labs.
+  Prove with `LAB_SEED=1`, `2`, `3` and one large seed: `LAB_SEED=32750 node tools/browser-check.mjs <id>`.
+
+  ```toml
+  [seed]
+  together = true
+  city = ["Leeds", "York", "Bath"]
+  port = ["8101", "8102", "8103"]
+  ```
 - **A command to type goes in its own box, never inside a sentence.** When a question gives the member the exact command, put it on its own line as `> run: the command` (several lines for several commands, in order). The platform draws each as a dark box labelled "Type this in the terminal" with a "Type it for me" button that puts it at the shell prompt (the member still presses Enter). The question's title then says in plain words what to do or find out ("Ask the agent to write the release notes. Which file does it write them to?"), not "Run `...`". Where the member is meant to work the command out, give no `> run:` line and leave it to the hints.
 - **The environment grows with the questions.** `setup.sh` builds only what question 1 needs. `steps/<n>.sh` (root, `set -e`, `$RANDOM` seeded per member and question) runs when the member first reaches question n and adds what that question is about: new pods, a broken container, a log. So an early question never shows things a later question is about, and every look question has exactly one right answer on screen. Word counts precisely ("Count every pod, whatever its status").
 - **Forward only.** A member cannot go back to an earlier question (Restart lab starts again from a fresh environment); they can skip forward. So a question may change what an earlier one looked at.

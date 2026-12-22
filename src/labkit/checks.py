@@ -39,6 +39,15 @@ def registered() -> list:
     return list(_REGISTRY)
 
 
+def seeded(name: str = None):
+    """This member's seeded values (lab.toml [seed]), the same ones filled into the lab's files as @@name@@.
+    seeded() gives them all as a dict; seeded("city") gives one. Empty when the lab is not seeded."""
+    import json
+    import os
+    values = json.loads(os.environ.get("LAB_VALUES") or "{}")
+    return values if name is None else values.get(name, "")
+
+
 def answer(question: int) -> str:
     """What the member typed or picked for a question that has an answer box (lab with questions).
 
