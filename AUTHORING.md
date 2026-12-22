@@ -296,6 +296,15 @@ A lab is 10 to 20 short questions on one topic, shown one at a time, in one live
 - A question is one or two sentences: the title is the question itself, and at most two short lines of detail under it. No section headings, no essays, no "Build it" pages.
 - Three kinds, mixed: **look** (find a fact in the environment and pick the answer: how many pods, which image, which node), **do** (create or change one thing), **fix** (something is broken; make it work). Start with looks, move to dos, end with fixes that need a look first.
 - **Members never type an answer.** Every look question is multiple choice: `> choices: a | b | c | d`, 3 to 5 options with plausible wrong ones. The build refuses `> answer:`. Seeded values must be drawn from the choice list. Under the choices, `> why: ...` gives one or two sentences on why the right answer is right (the concept, not a restatement of the answer); the platform shows it once the question passes. Every look question has one, and a do or fix question may have one when there is a lesson in it.
+- **A look question about the live view.** The Git and Cluster views are blurred on an unanswered look question, so the
+  member answers from a command. When the question is about what the view itself shows, add `> views: open` under it.
+- **Exam labs: the end of a section, done alone** (rule 29 in the CKA notes). `lab.toml` gets `exam = { minutes = 30,
+  pass = 75 }`. The page shows a clock and every task as a numbered pill the member moves between freely; there is no
+  Check per task, no hints, no why lines and no notices. Submit (or the clock reaching 0:00) runs every check once and
+  scores the tasks by weight against the pass mark. Under each task: `> weight: 8` (default 1) and one or more
+  `> solution: ...` lines (required), the worked answer shown only for a task that failed, with what its checks missed.
+  Six to eight weighted tasks drawn from every lab in the section, including the easy drills; values seeded as usual;
+  everything set up by `setup.sh` (no steps). Prove it like any lab: each task's checks fail before and pass after.
 - **Values seeded per member in a browser lab.** A Linux lab seeds in `setup.sh` (`$RANDOM` is seeded per member). A
   browser lab lists the values a member may get in `lab.toml`, and the page fills this member's pick into the starter,
   step and data files wherever `@@key@@` appears; checks read the same picks with `labkit.checks.seeded()` (a dict, or
